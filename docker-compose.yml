@@ -1,0 +1,67 @@
+services:
+  sela-orchestrator:
+    build: ./sela-orchestrator
+    container_name: sela-orchestrator
+    ports:
+      - "8000:8000"
+    environment:
+      ANONYMIZATION_SERVICE_URL: http://sela-anonymization:8001
+      AUDIT_SERVICE_URL: http://sela-audit:8002
+    depends_on:
+      - sela-anonymization
+      - sela-audit
+    networks:
+      - sela-network
+    restart: unless-stopped
+
+  sela-anonymization:
+    build: ./sela-anonymization
+    container_name: sela-anonymization
+    ports:
+      - "8001:8001"
+    networks:
+      - sela-network
+    restart: unless-stopped
+
+  sela-audit:
+    build: ./sela-audit
+    container_name: sela-audit
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql://auditoria_user:auditoria_pass@postgres:5432/auditoria_db
+      BLOCKCHAIN_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - sela-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    container_name: sela-postgres
+    environment:
+      POSTGRES_DB: auditoria_db
+      POSTGRES_USER: auditoria_user
+      POSTGRES_PASSWORD: auditoria_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - sela-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auditoria_user -d auditoria_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  sela-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
